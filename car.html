@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Car Game with Lanes & Smooth Movement</title>
+  <style>
+  canvas {
+    display: block;
+    margin: auto;
+    border-radius: 8px;
+    box-shadow: 0 0 10px #000;
+    background-color: #000000;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+  }
+
+  body {
+    background-color: blue;
+    text-align: center;
+    font-family: Arial, sans-serif;
+    color: white;
+  }
+</style>
+
+</head>
+<body>
+  <h1>Simple Car Game with Lanes</h1>
+  <canvas id="gameCanvas" width="400" height="600"></canvas>
+  <p>Use Left and Right Arrow Keys to Move Smoothly</p>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const laneCount = 3;
+    const laneWidth = canvas.width / laneCount;
+
+    // Images (use your own or these example URLs) 
+    const playerCarSrc = 'ta.png';  // Blue car
+    const enemyCarSrc = 'g.jpg';   // Red car
+
+    const playerCarImg = new Image();
+    const enemyCarImg = new Image();
+
+    playerCarImg.src = playerCarSrc;
+    enemyCarImg.src = enemyCarSrc;
+
+    // Player object
+    const player = {
+      x: laneWidth + (laneWidth - 50)/2,  // start in middle lane center
+      y: 500,
+      width: 50,
+      height: 100,
+      speed: 5,
+      img: playerCarImg,
+      minX: 10,                       // left boundary padding
+      maxX: canvas.width - 50 - 10       // right boundary padding
+    };
+
+    // Enemies array
+    const enemies = [];
+    const enemyCount = 3;
+
+    // Create enemies randomly in lanes
+    for (let i = 0; i < enemyCount; i++) {
+      enemies.push({
+        lane: Math.floor(Math.random() * laneCount),
+        y: Math.random() * -600,
+        width: 50,
+        height: 100,
+        speed: 5 + Math.random() * 2,
+        img: enemyCarImg,
+        get x() {
+          // Center enemy in lane
+          return this.lane * laneWidth + (laneWidth - this.width) / 2;
+        }
+      });
+    }
+
+    let score = 0;
+    let gameOver = false;
+    let keys = {};
+
+    document.addEventListener('keydown', e => {
+      keys[e.key] = true;
+    });
+
+    document.addEventListener('keyup', e => {
+      keys[e.key] = false;
+    });
+
+    function drawLanes() {
+      ctx.strokeStyle = 'white';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([20, 15]);
+      for (let i = 1; i < laneCount; i++) {
+        const x = i * laneWidth;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
+    function drawRoundedImage(ctx, img, x, y, width, height, radius) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+      ctx.clip();
+
+      ctx.drawImage(img, x, y, width, height);
+      ctx.restore();
+    }
+
+    function drawCar(car) {
+      drawRoundedImage(ctx, car.img, car.x, car.y, car.width, car.height, 15);
+    }
+
+    function update() {
+      // Player smooth left/right movement within road boundaries
+      if (keys['ArrowLeft'] && player.x > player.minX) {
+        player.x -= player.speed;
+      }
+      if (keys['ArrowRight'] && player.x < player.maxX) {
+        player.x += player.speed;
+      }
+
+      // Move enemies down
+      enemies.forEach(enemy => {
+        enemy.y += enemy.speed;
+
+        // Reset enemy when it leaves canvas
+        if (enemy.y > canvas.height) {
+          enemy.y = -enemy.height;
+          enemy.lane = Math.floor(Math.random() * laneCount);
+          enemy.speed += 0.1;  // Increase difficulty
+          score++;
+        }
+
+        // Collision detection (based on rectangle overlap)
+        if (
+          player.x < enemy.x + enemy.width &&
+          player.x + player.width > enemy.x &&
+          player.y < enemy.y + enemy.height &&
+          player.y + player.height > enemy.y
+        ) {
+          gameOver = true;
+        }
+      });
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      drawLanes();
+
+      if (player.img.complete) drawCar(player);
+      enemies.forEach(enemy => {
+        if (enemy.img.complete) drawCar(enemy);
+      });
+
+      ctx.fillStyle = 'white';
+      ctx.font = '20px Arial';
+      ctx.fillText('Score: ' + score, 10, 30);
+
+      if (gameOver) {
+        ctx.fillStyle = 'yellow';
+        ctx.font = '40px Arial';
+        ctx.fillText('Game Over', 100, 300);
+        return;
+      }
+
+      update();
+      requestAnimationFrame(draw);
+    }
+
+    // Start game when images loaded
+    let imagesLoaded = 0;
+    function onImageLoad() {
+      imagesLoaded++;
+      if (imagesLoaded === 2) {
+        draw();
+      }
+    }
+    playerCarImg.onload = onImageLoad;
+    enemyCarImg.onload = onImageLoad;
+
+  </script>
+</body>
+</html>
